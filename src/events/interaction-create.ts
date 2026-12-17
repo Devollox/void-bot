@@ -5,8 +5,8 @@ import {
 	Interaction,
 	MessageFlags,
 } from 'discord.js'
+import { handleAcceptRules, handleVerifyAccount } from '../services/rules.js'
 import { ticketManager } from '../services/tickets.js'
-import { handleAcceptRules } from '../services/rules.js'
 
 export default {
 	name: Events.InteractionCreate,
@@ -37,6 +37,11 @@ export default {
 
 		if (buttonInteraction.customId === 'accept_rules') {
 			await handleAcceptRules(buttonInteraction)
+			return
+		}
+
+		if (buttonInteraction.customId === 'verify_account') {
+			await handleVerifyAccount(buttonInteraction)
 			return
 		}
 

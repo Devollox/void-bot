@@ -1,15 +1,25 @@
 import {
-	ActionRowBuilder,
 	ButtonBuilder,
 	ButtonStyle,
 	ChannelType,
 	Client,
-	EmbedBuilder,
+	ContainerBuilder,
 	GuildMember,
+	MessageFlags,
 	PermissionFlagsBits,
+	SectionBuilder,
+	SeparatorBuilder,
+	SeparatorSpacingSize,
 	TextChannel,
+	TextDisplayBuilder,
 } from 'discord.js'
 import { ticketStore } from './database.js'
+
+const COLOR = 0x0f1011
+
+const text = (content: string) => new TextDisplayBuilder().setContent(content)
+
+const divider = () => new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true)
 
 export class TicketManager {
 	async setupTicketChannel(client: Client<true>) {
@@ -20,38 +30,42 @@ export class TicketManager {
 		if (!channel || !(channel instanceof TextChannel)) return
 
 		const messages = await channel.messages.fetch({ limit: 10 })
-		const existing = messages.find(message => message.author.id === client.user.id)
+		const existing = messages.filter(message => message.author.id === client.user.id)
 
-		if (existing) {
-			await existing.delete().catch(() => null)
+		for (const message of existing.values()) {
+			await message.delete().catch(() => null)
 		}
 
-		const embed = new EmbedBuilder()
-			.setColor(0x0a0a0a)
-			.setTitle('Support')
-			.setDescription(
-				'Need help with Void Presence? Open a ticket and our team will assist you.\n\n' +
-					'Before creating a ticket, please check:\n' +
-					'> · [Documentation](https://voidpresence.com/docs)\n' +
-					'> · [GitHub Issues](https://github.com/Devollox/void-presence/issues)\n' +
-					'> · [FAQ](https://voidpresence.com)'
+		const openSection = new SectionBuilder()
+			.addTextDisplayComponents(text('**Open a ticket**\n-# One ticket per issue. Be descriptive'))
+			.setButtonAccessory(
+				new ButtonBuilder()
+					.setCustomId('create_ticket')
+					.setLabel('Open')
+					.setStyle(ButtonStyle.Secondary)
 			)
-			.addFields({
-				name: 'Response time',
-				value: 'We typically respond within 24 hours.',
-			})
-			.setFooter({ text: 'One ticket per issue · Be descriptive' })
 
-		const button = new ButtonBuilder()
-			.setCustomId('create_ticket')
-			.setLabel('Open a ticket')
-			.setStyle(ButtonStyle.Secondary)
-
-		const row = new ActionRowBuilder<ButtonBuilder>().addComponents(button)
+		const container = new ContainerBuilder()
+			.setAccentColor(COLOR)
+			.addTextDisplayComponents(text('## Support'))
+			.addSeparatorComponents(divider())
+			.addTextDisplayComponents(
+				text(
+					'**Need help with Void Presence?**\n-# Open a ticket and our team will assist you. We typically respond within 24 hours'
+				)
+			)
+			.addSeparatorComponents(divider())
+			.addTextDisplayComponents(
+				text(
+					'**Check first**\n-# [Documentation](https://voidpresence.com/docs)  ·  [GitHub Issues](https://github.com/Devollox/void-presence/issues)  ·  [FAQ](https://voidpresence.com)'
+				)
+			)
+			.addSeparatorComponents(divider())
+			.addSectionComponents(openSection)
 
 		await channel.send({
-			embeds: [embed],
-			components: [row],
+			components: [container],
+			flags: MessageFlags.IsComponentsV2,
 		})
 	}
 
@@ -118,8 +132,6 @@ export class TicketManager {
 			channelId: channel.id,
 		})
 
-		// this.updateOpenTicketsChannel(client)
-
 		return channel.id
 	}
 
@@ -131,35 +143,47 @@ export class TicketManager {
 		const modRole = process.env.MOD_DISCORD_ROLE
 		const devRole = process.env.DEV_DISCORD_ROLE
 
-		const embed = new EmbedBuilder()
-			.setColor(0x0a0a0a)
-			.setTitle('Support ticket')
-			.setDescription(
-				`Hey ${member}, thanks for reaching out.\n\n` +
-					'Please describe your issue in detail:\n' +
-					'> · What are you trying to do?\n' +
-					'> · What is happening instead?\n' +
-					'> · Any error messages or screenshots?\n\n' +
-					'A team member will be with you shortly.'
-			)
-			.setFooter({ text: `Ticket opened by ${member.user.username}` })
-			.setTimestamp()
-
-		const closeButton = new ButtonBuilder()
-			.setCustomId('close_ticket')
-			.setLabel('Close ticket')
-			.setStyle(ButtonStyle.Danger)
-
-		const row = new ActionRowBuilder<ButtonBuilder>().addComponents(closeButton)
-
 		const mentions = [devRole ? `<@&${devRole}>` : null, modRole ? `<@&${modRole}>` : null]
 			.filter(Boolean)
 			.join(' ')
 
+		const closeSection = new SectionBuilder()
+			.addTextDisplayComponents(text('**Resolved?**\n-# Closing deletes this channel'))
+			.setButtonAccessory(
+				new ButtonBuilder()
+					.setCustomId('close_ticket')
+					.setLabel('Close')
+					.setStyle(ButtonStyle.Danger)
+			)
+
+		const container = new ContainerBuilder()
+			.setAccentColor(COLOR)
+			.addTextDisplayComponents(text(`## Support ticket${mentions ? `\n-# ${mentions}` : ''}`))
+			.addSeparatorComponents(divider())
+			.addTextDisplayComponents(
+				text(
+					`**Hey ${member}, thanks for reaching out**\n-# A team member will be with you shortly`
+				)
+			)
+			.addSeparatorComponents(divider())
+			.addTextDisplayComponents(
+				text(
+					[
+						'`01`  **What are you trying to do?**',
+						'`02`  **What is happening instead?**',
+						'`03`  **Any error messages or screenshots?**',
+					].join('\n\n')
+				)
+			)
+			.addSeparatorComponents(divider())
+			.addSectionComponents(closeSection)
+			.addTextDisplayComponents(
+				text(`-# Opened by ${member.user.username}  ·  <t:${Math.floor(Date.now() / 1000)}:R>`)
+			)
+
 		await channel.send({
-			content: mentions || undefined,
-			embeds: [embed],
-			components: [row],
+			components: [container],
+			flags: MessageFlags.IsComponentsV2,
 		})
 	}
 
@@ -170,17 +194,22 @@ export class TicketManager {
 
 		await ticketStore.close(channelId)
 
-		const embed = new EmbedBuilder()
-			.setColor(0x111111)
-			.setDescription(`Ticket closed by <@${closedBy}>. This channel will be deleted in 5 seconds.`)
+		const container = new ContainerBuilder()
+			.setAccentColor(COLOR)
+			.addTextDisplayComponents(
+				text(
+					`**Ticket closed**\n-# Closed by <@${closedBy}>. This channel will be deleted in 5 seconds`
+				)
+			)
 
-		await channel.send({ embeds: [embed] })
+		await channel.send({
+			components: [container],
+			flags: MessageFlags.IsComponentsV2,
+		})
 
 		await new Promise(resolve => setTimeout(resolve, 5000))
 
 		await channel.delete().catch(() => null)
-
-		// await this.updateOpenTicketsChannel(client)
 	}
 
 	isOpen(guildId: string, userId: string) {

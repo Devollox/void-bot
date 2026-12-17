@@ -1,13 +1,25 @@
 import {
-	ActionRowBuilder,
 	ButtonBuilder,
 	ButtonInteraction,
 	ButtonStyle,
 	Client,
-	EmbedBuilder,
+	ContainerBuilder,
+	MediaGalleryBuilder,
+	MediaGalleryItemBuilder,
 	MessageFlags,
+	SectionBuilder,
+	SeparatorBuilder,
+	SeparatorSpacingSize,
 	TextChannel,
+	TextDisplayBuilder,
 } from 'discord.js'
+import { verifyRegisteredMember, type VerifyResult } from './redis.js'
+
+const COLOR = 0x0f1011
+
+const text = (content: string) => new TextDisplayBuilder().setContent(content)
+
+const divider = () => new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true)
 
 export async function setupRules(client: Client<true>) {
 	if (!process.env.RULES_CHANNEL) return
@@ -21,58 +33,94 @@ export async function setupRules(client: Client<true>) {
 		await msg.delete().catch(() => null)
 	}
 
-	const welcomeEmbed = new EmbedBuilder()
-		.setColor(0x0a0a0a)
-		.setAuthor({
-			name: 'Void Presence',
-			iconURL: client.user.displayAvatarURL(),
-			url: 'https://voidpresence.com',
-		})
-		.setTitle('Welcome to the Void Presence community')
-		.setDescription(
-			'Advanced Discord Rich Presence manager.\nCustom profiles, status cycles, images, buttons and automatic media detection.'
+	const welcome = new ContainerBuilder()
+		.setAccentColor(COLOR)
+		.addTextDisplayComponents(text('## Welcome to the Void Presence community'))
+		.addSeparatorComponents(divider())
+		.addTextDisplayComponents(
+			text(
+				'**Advanced Discord Rich Presence manager**\n-# Custom profiles, status cycles, images, buttons and automatic media detection'
+			)
 		)
-		.setImage('https://raw.githubusercontent.com/Devollox/void-web/main/public/preview.png')
-		.setFooter({ text: 'voidpresence.com' })
+		.addMediaGalleryComponents(
+			new MediaGalleryBuilder().addItems(
+				new MediaGalleryItemBuilder().setURL(
+					'https://raw.githubusercontent.com/Devollox/void-web/main/public/preview.png'
+				)
+			)
+		)
+		.addSeparatorComponents(divider())
+		.addTextDisplayComponents(text('-# voidpresence.com'))
 
-	await channel.send({ embeds: [welcomeEmbed] })
+	await channel.send({ components: [welcome], flags: MessageFlags.IsComponentsV2 })
 	await new Promise(r => setTimeout(r, 500))
 
-	const rulesEmbed = new EmbedBuilder()
-		.setColor(0x111111)
-		.setTitle('Server Rules')
-		.setDescription(
-			'**1.** Be respectful — no harassment, discrimination or personal attacks.\n\n' +
-				'**2.** No spam, self-promotion or unsolicited DMs.\n\n' +
-				'**3.** Keep discussions relevant to the channel topic.\n\n' +
-				'**4.** No piracy, cracks or illegal content of any kind.\n\n' +
-				"**5.** Follow Discord's [Terms of Service](https://discord.com/terms) and [Community Guidelines](https://discord.com/guidelines).\n\n" +
-				'**6.** English only in public channels.'
-		)
+	const ruleItems: [string, string][] = [
+		['Be respectful', 'No harassment, discrimination or personal attacks'],
+		['No spam', 'No self-promotion or unsolicited DMs'],
+		['Stay on topic', 'Keep discussions relevant to the channel'],
+		['No piracy', 'No cracks or illegal content of any kind'],
+		[
+			"Follow Discord's rules",
+			'[Terms of Service](https://discord.com/terms) and [Community Guidelines](https://discord.com/guidelines)',
+		],
+		['English only', 'In public channels'],
+	]
 
-	await channel.send({ embeds: [rulesEmbed] })
+	const rules = new ContainerBuilder()
+		.setAccentColor(COLOR)
+		.addTextDisplayComponents(text('## Rules'))
+
+	for (const [title, description] of ruleItems) {
+		rules
+			.addSeparatorComponents(divider())
+			.addTextDisplayComponents(text(`**${title}**\n-# ${description}`))
+	}
+
+	await channel.send({ components: [rules], flags: MessageFlags.IsComponentsV2 })
 	await new Promise(r => setTimeout(r, 500))
 
-	const linksEmbed = new EmbedBuilder()
-		.setColor(0x111111)
-		.setTitle('Useful Links')
-		.addFields({
-			name: '',
-			value:
-				'[Download](https://voidpresence.com/download) · [Website](https://voidpresence.com) · [GitHub](https://github.com/Devollox/void-presence) · Support: <#' +
-				process.env.TICKETS_CHANNEL +
-				'>',
-		})
-		.setFooter({ text: 'Click the button below to accept the rules and gain access.' })
+	const support = process.env.TICKETS_CHANNEL
+		? `  ·  Support <#${process.env.TICKETS_CHANNEL}>`
+		: ''
 
-	const button = new ButtonBuilder()
-		.setCustomId('accept_rules')
-		.setLabel('I accept the rules')
-		.setStyle(ButtonStyle.Success)
+	const acceptSection = new SectionBuilder()
+		.addTextDisplayComponents(text('**Accept rules**\n-# Enter the server'))
+		.setButtonAccessory(
+			new ButtonBuilder()
+				.setCustomId('accept_rules')
+				.setLabel('Accept')
+				.setStyle(ButtonStyle.Secondary)
+		)
 
-	const row = new ActionRowBuilder<ButtonBuilder>().addComponents(button)
+	const verifySection = new SectionBuilder()
+		.addTextDisplayComponents(
+			text(
+				'**Verify account**\n-# Unlock the general chat. Sign in with Discord on voidpresence.com first'
+			)
+		)
+		.setButtonAccessory(
+			new ButtonBuilder()
+				.setCustomId('verify_account')
+				.setLabel('Verify')
+				.setStyle(ButtonStyle.Primary)
+		)
 
-	await channel.send({ embeds: [linksEmbed], components: [row] })
+	const access = new ContainerBuilder()
+		.setAccentColor(COLOR)
+		.addTextDisplayComponents(text('## Access'))
+		.addSeparatorComponents(divider())
+		.addSectionComponents(acceptSection)
+		.addSeparatorComponents(divider())
+		.addSectionComponents(verifySection)
+		.addSeparatorComponents(divider())
+		.addTextDisplayComponents(
+			text(
+				`-# [Download](https://voidpresence.com/download)  ·  [Website](https://voidpresence.com)  ·  [GitHub](https://github.com/Devollox/void-presence)${support}`
+			)
+		)
+
+	await channel.send({ components: [access], flags: MessageFlags.IsComponentsV2 })
 }
 
 export async function handleAcceptRules(interaction: ButtonInteraction) {
@@ -117,5 +165,29 @@ export async function handleAcceptRules(interaction: ButtonInteraction) {
 			content: 'Something went wrong. Please try again.',
 			flags: MessageFlags.Ephemeral,
 		})
+	}
+}
+
+const verifyMessages: Record<VerifyResult, string> = {
+	ok: 'Account verified. The general chat is now unlocked.',
+	already: 'Your account is already verified.',
+	not_found:
+		'No linked account found. Sign in with Discord on https://voidpresence.com, then press Verify again.',
+	no_config: 'Role configuration error.',
+}
+
+export async function handleVerifyAccount(interaction: ButtonInteraction) {
+	if (!interaction.guild) return
+
+	await interaction.deferReply({ flags: MessageFlags.Ephemeral })
+
+	try {
+		const member = await interaction.guild.members.fetch(interaction.user.id)
+		const result: VerifyResult = await verifyRegisteredMember(member)
+
+		await interaction.editReply(verifyMessages[result])
+	} catch (err) {
+		console.error('Error handling verify_account:', err)
+		await interaction.editReply('Something went wrong. Please try again.')
 	}
 }
