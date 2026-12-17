@@ -10,6 +10,7 @@ Discord bot for the **Void Presence** community, built with **TypeScript** and *
 - **Ticket Management**: Automatic channel creation, duplicate-ticket protection, close flow, and open-ticket counter.
 - **Server Statistics**: Regularly updates server statistics and keeps community data fresh.
 - **Rules Acceptance**: Interactive rules flow with button-based confirmation.
+- **Live Presence**: Rotating activity with real version, download and uptime data, plus service-health awareness.
 - **Redis Integration**: Reliable ticket state storage across bot restarts.
 
 ## Built With

@@ -1,0 +1,10 @@
+.git
+node_modules
+dist
+data
+void-bot.tar
+.env
+.env.example
+Dockerfile
+docker-compose.yml
+.dockerignore

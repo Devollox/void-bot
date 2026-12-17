@@ -1,4 +1,4 @@
-import { readFile, writeFile, rename, mkdir } from 'node:fs/promises'
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 type TicketStatus = 'OPEN' | 'CLOSED'
@@ -41,6 +41,11 @@ export class TicketStore {
 
 	isTicketChannel(channelId: string) {
 		return this.tickets.some(t => t.channelId === channelId && t.status === 'OPEN')
+	}
+
+	countOpen(guildId?: string) {
+		return this.tickets.filter(t => t.status === 'OPEN' && (guildId ? t.guildId === guildId : true))
+			.length
 	}
 
 	async create(ticket: Omit<Ticket, 'status' | 'createdAt'>) {

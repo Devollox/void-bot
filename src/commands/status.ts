@@ -1,5 +1,5 @@
 import { EmbedBuilder, SlashCommandBuilder } from 'discord.js'
-import { redis } from '../services/redis.js'
+import { checkBot, checkWebhook } from '../services/health.js'
 
 export default {
 	data: new SlashCommandBuilder()
@@ -9,31 +9,10 @@ export default {
 	async execute(interaction: any) {
 		await interaction.deferReply()
 
-		const checkWebhook = async (): Promise<{ ok: boolean; latency: number }> => {
-			const start = Date.now()
-			try {
-				const res = await fetch('https://webhooks.voidpresence.com/health', {
-					signal: AbortSignal.timeout(5000),
-				})
-				return { ok: res.ok, latency: Date.now() - start }
-			} catch {
-				return { ok: false, latency: -1 }
-			}
-		}
-
-		const checkBot = async (): Promise<{ ok: boolean; latency: number }> => {
-			const start = Date.now()
-			const heartbeat = await redis.get<number>('bot:heartbeat')
-			const latency = Date.now() - start
-			if (!heartbeat) return { ok: false, latency }
-			const age = Date.now() - heartbeat
-			return { ok: age < 5 * 60 * 1000, latency }
-		}
-
-		const [webhook, bot] = await Promise.all([checkWebhook(), checkBot()])
+		const [webhook, bot] = await Promise.all([checkWebhook(), checkBot(interaction.client)])
 
 		const statusLine = (ok: boolean, latency: number) =>
-			ok ? `Operational · ${latency}ms` : 'Down'
+			ok ? `Operational • ${latency}ms` : 'Down'
 
 		const allOk = webhook.ok && bot.ok
 

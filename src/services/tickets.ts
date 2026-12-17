@@ -220,12 +220,16 @@ export class TicketManager {
 		return ticketStore.isTicketChannel(channelId)
 	}
 
+	openCount(guildId?: string) {
+		return ticketStore.countOpen(guildId)
+	}
+
 	getTicketChannelId(guildId: string, userId: string) {
 		return ticketStore.getOpenTicket(guildId, userId)?.channelId ?? null
 	}
 
 	async updateOpenTicketsChannel(client: Client<true>) {
-		if (!process.env.OPEN_TICKETS_VOICE_CHANNEL || !process.env.TICKETS_CATEGORY) return
+		if (!process.env.OPEN_TICKETS_VOICE_CHANNEL) return
 
 		const voiceChannel = await client.channels
 			.fetch(process.env.OPEN_TICKETS_VOICE_CHANNEL)
@@ -233,15 +237,9 @@ export class TicketManager {
 
 		if (!voiceChannel || voiceChannel.type !== ChannelType.GuildVoice) return
 
-		const category = await client.channels.fetch(process.env.TICKETS_CATEGORY).catch(() => null)
+		const ticketsCount = ticketStore.countOpen(voiceChannel.guildId)
 
-		let ticketsCount = 0
-
-		if (category && category.type === ChannelType.GuildCategory) {
-			ticketsCount = category.children.cache.filter(child => child.id !== voiceChannel.id).size
-		}
-
-		await voiceChannel.setName(`open tickets: ${ticketsCount - 1}`).catch(() => null)
+		await voiceChannel.setName(`open tickets: ${ticketsCount}`).catch(() => null)
 	}
 }
 
