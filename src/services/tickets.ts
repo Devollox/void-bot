@@ -169,9 +169,9 @@ export class TicketManager {
 			.addTextDisplayComponents(
 				text(
 					[
-						'`01`  **What are you trying to do?**',
-						'`02`  **What is happening instead?**',
-						'`03`  **Any error messages or screenshots?**',
+						'**What are you trying to do?**\n-# Your goal or the feature you use',
+						'**What is happening instead?**\n-# The result you get',
+						'**Any errors or screenshots?**\n-# Attach them to your message',
 					].join('\n\n')
 				)
 			)
