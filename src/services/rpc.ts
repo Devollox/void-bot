@@ -33,22 +33,27 @@ const liveFactories: ActivityFactory[] = [
 		const { version } = await getGitHubData()
 		return version === '0.0.0'
 			? null
-			: { name: `Void Presence v${version}`, type: ActivityType.Playing }
+			: { name: `Void Presence ${version} in the wild`, type: ActivityType.Playing }
 	},
 	async () => {
 		const { downloads } = await getGitHubData()
-		return downloads > 0
-			? { name: `${downloads.toLocaleString('en-US')} downloads`, type: ActivityType.Watching }
-			: null
+		if (downloads <= 0) return null
+		const formatted = downloads.toLocaleString('en-US')
+		return { name: `Downloaded ${formatted} times and counting`, type: ActivityType.Watching }
 	},
 	client => {
 		const guild = client.guilds.cache.first()
 		const memberCount = guild?.memberCount ?? 0
-		return memberCount > 0
-			? { name: `${memberCount.toLocaleString('en-US')} members`, type: ActivityType.Watching }
-			: null
+		if (memberCount <= 0) return null
+		return {
+			name: `${memberCount.toLocaleString('en-US')} souls in the Void`,
+			type: ActivityType.Watching,
+		}
 	},
-	() => ({ name: `uptime ${formatUptime(Date.now() - startedAt)}`, type: ActivityType.Playing }),
+	() => {
+		const uptime = formatUptime(Date.now() - startedAt)
+		return { name: `Online for ${uptime} without a crash`, type: ActivityType.Playing }
+	},
 ]
 
 const factories: ActivityFactory[] = [

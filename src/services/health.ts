@@ -6,16 +6,26 @@ export interface CheckResult {
 	latency: number
 }
 
-const WEBHOOK_HEALTH_URL =
-	process.env.WEBHOOK_HEALTH_URL ?? 'https://webhooks.voidpresence.com/health'
+interface UptimeResponse {
+	webhook?: {
+		current?: boolean
+	}
+}
+
+const UPTIME_API_URL = process.env.UPTIME_API_URL ?? 'https://api.voidpresence.com/v1/uptime'
 
 const HEARTBEAT_MAX_AGE_MS = 5 * 60 * 1000
 
 export async function checkWebhook(): Promise<CheckResult> {
 	const start = Date.now()
 	try {
-		const res = await fetch(WEBHOOK_HEALTH_URL, { signal: AbortSignal.timeout(5000) })
-		return { ok: res.ok, latency: Date.now() - start }
+		const res = await fetch(UPTIME_API_URL, { signal: AbortSignal.timeout(15000) })
+		if (!res.ok) return { ok: false, latency: Date.now() - start }
+
+		const data = (await res.json()) as UptimeResponse
+		const ok = Boolean(data?.webhook?.current)
+
+		return { ok, latency: Date.now() - start }
 	} catch {
 		return { ok: false, latency: -1 }
 	}
